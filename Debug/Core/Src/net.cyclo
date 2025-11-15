@@ -1,0 +1,11 @@
+../Core/Src/net.c:2:10:time_wait_to_reply_gateway	1
+../Core/Src/net.c:6:8:New_node	1
+../Core/Src/net.c:13:12:New_frame	1
+../Core/Src/net.c:25:6:wait_to_send_to_gateway	1
+../Core/Src/net.c:30:6:wait_to_send_to_gateway_at_start	1
+../Core/Src/net.c:35:6:check_if_no_data_receive	3
+../Core/Src/net.c:51:6:receive_data_from_gateway	2
+../Core/Src/net.c:67:9:give_id_to_new_node	3
+../Core/Src/net.c:79:6:reclaim_id	3
+../Core/Src/net.c:87:6:start_data_window_clear_seen	3
+../Core/Src/net.c:92:6:end_data_window_reclaim_absent	6
