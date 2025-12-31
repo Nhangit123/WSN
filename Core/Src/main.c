@@ -26,7 +26,7 @@
 #include "net.h"
 #include "net_start.h"
 #include "net_operate.h"
-
+#include "sht31.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -45,7 +45,11 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
+I2C_HandleTypeDef hi2c1;
+
 SPI_HandleTypeDef hspi1;
+
+TIM_HandleTypeDef htim2;
 
 /* USER CODE BEGIN PV */
 LoRa myLoRa;
@@ -72,12 +76,12 @@ ID_List_t id_list;
 uint8_t check1 = 0;
 uint8_t check2 = 0;
 uint8_t check3 = 0;
-// ==== Biến trạng thái/thời gian ====
+// ==== Biến trạng thái/th�?i gian ====
 gw_phase_t gw_phase;
 uint32_t t_phase;
 node_state_t node_state = N_LISTEN;
 uint8_t has_joined = 0; // 0: chưa có ID; 1: đã có ID
-uint32_t t_state = 0;   // mốc thời gian cho N_WAIT_ACCEPT
+uint32_t t_state = 0;   // mốc th�?i gian cho N_WAIT_ACCEPT
 // 1..20: 1 = còn trống, 0 = đã cấp
 uint8_t id_available[MAX_NODE_ID + 1];
 // 1..20: 1 = đang dùng (đã cấp), 0 = chưa dùng
@@ -86,12 +90,19 @@ uint8_t id_in_use[MAX_NODE_ID + 1];
 uint8_t data_seen[MAX_NODE_ID + 1];
 
 uint8_t missed_cycles[MAX_NODE_ID + 1];
+
+
+float temp=0;
+float hum=0;
+uint8_t data[6];
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_SPI1_Init(void);
+static void MX_I2C1_Init(void);
+static void MX_TIM2_Init(void);
 /* USER CODE BEGIN PFP */
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
@@ -108,9 +119,9 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 /* USER CODE END 0 */
 
 /**
- * @brief  The application entry point.
- * @retval int
- */
+  * @brief  The application entry point.
+  * @retval int
+  */
 int main(void)
 {
 
@@ -120,7 +131,8 @@ int main(void)
 
   /* MCU Configuration--------------------------------------------------------*/
 
-  /* Reset of all peripherals, Initializes the Flash interface and the Systick. */ HAL_Init();
+  /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
+  HAL_Init();
 
   /* USER CODE BEGIN Init */
 
@@ -136,6 +148,8 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_SPI1_Init();
+  MX_I2C1_Init();
+  MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
 
   // read UID
@@ -208,18 +222,22 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
 
+//	  SHT31_Read(&temp, &hum);
+//	  HAL_Delay(500);
+
         //===== GATEWAY FLOW =====
+	  HAL_Delay(200);
         my_node.node_id = GATEWAY_ID; // chỉ để tái dùng struct có sẵn
 
         // Xử lý theo state machine
         switch (gw_phase)
         {
         case GW_BOOT_SEND_JOIN_BC:
-          // 1) Khởi động: phát broadcast mời join
+          // 1) Khởi động: phát broadcast m�?i join
           gateway_send_broadcast_to_create_id();
-          LoRa_startReceiving(&myLoRa); // về RX ngay
+          LoRa_startReceiving(&myLoRa); // v�? RX ngay
           t_phase = HAL_GetTick();      // bắt đầu cửa sổ join
-          // clear cờ im lặng nếu bạn đang dùng
+          // clear c�? im lặng nếu bạn đang dùng
           end_of_start = 0;
           end_of_recieve_data = 0;
           gw_phase = GW_BOOT_JOIN_WINDOW;
@@ -258,7 +276,7 @@ int main(void)
                 }
                 else
                 {
-                  // hết ID: có thể bỏ qua hoặc gửi NACK tuỳ bạn
+                  // hết ID: có thể b�? qua hoặc gửi NACK tuỳ bạn
                 }
               }
               else if (frame_received.type == DATA_MESSAGE)
@@ -275,7 +293,7 @@ int main(void)
           // 3) Phát yêu cầu gửi dữ liệu cho tất cả node
           gateway_send_broadcast_to_take_data();
           LoRa_startReceiving(&myLoRa);
-          start_data_window_clear_seen(); // <<< XÓA cờ “đã thấy data” cho ID đang dùng
+          start_data_window_clear_seen(); // <<< XÓA c�? “đã thấy data�? cho ID đang dùng
           t_phase = HAL_GetTick();        // bắt đầu cửa sổ data
           gw_phase = GW_RUN_DATA_WINDOW;
           break;
@@ -307,7 +325,7 @@ int main(void)
               //   }
               //   else
               //   {
-              //     // hết ID: có thể bỏ qua hoặc gửi NACK tuỳ bạn
+              //     // hết ID: có thể b�? qua hoặc gửi NACK tuỳ bạn
               //   }
               // }
               if (frame_received.type == DATA_MESSAGE)
@@ -315,7 +333,7 @@ int main(void)
                 take_data_from_node(&frame_received);
                 if (frame_received.source_id >= 1 && frame_received.source_id <= MAX_NODE_ID)
                 {
-                  data_seen[frame_received.source_id] = 1; // <<< ĐÁNH DẤU
+                  data_seen[frame_received.source_id] = 1; // <<< �?�?NH DẤU
                 }
                 check2 = 1;
               }
@@ -325,13 +343,13 @@ int main(void)
           if ((uint32_t)(HAL_GetTick() - t_phase) >= DATA_WINDOW_MS)
           {
             end_data_window_reclaim_absent(); // <<< THU HỒI các ID không gửi data
-            // hết cửa sổ data -> mời node mới (nếu có) rồi quay vòng
+            // hết cửa sổ data -> m�?i node mới (nếu có) rồi quay vòng
             gw_phase = GW_RUN_SEND_TAKE_NEW_BC;
           }
           break;
 
         case GW_RUN_SEND_TAKE_NEW_BC:
-          // 5) Phát broadcast mời node mới sau chu kỳ data
+          // 5) Phát broadcast m�?i node mới sau chu kỳ data
           gateway_send_broadcast_to_take_new_node(); // tên hàm của bạn
           LoRa_startReceiving(&myLoRa);
           t_phase = HAL_GetTick(); // cửa sổ join ngắn
@@ -343,7 +361,7 @@ int main(void)
         // CÒN TRONG CỬA SỔ JOIN NHANH?
         if ((uint32_t)(HAL_GetTick() - t_phase) < QUICK_JOIN_WINDOW_MS) {
 
-            // Chỉ khi có gói mới thì mới đọc & xử lý
+            // Chỉ khi có gói mới thì mới đ�?c & xử lý
             if (new_data_arrived) {
                 new_data_arrived = 0;
 
@@ -351,11 +369,11 @@ int main(void)
                 LoRa_startReceiving(&myLoRa);
 
                 if (number_of_byte_receive == NUMBER_OF_RECEIVE_BYTE) {
-                    // (tuỳ chọn) verify checksum ở đây
+                    // (tuỳ ch�?n) verify checksum ở đây
 
                     // Chỉ xử lý JOIN_REQUEST trong QUICK_JOIN window
                     if (check_join_request(frame_received)) {
-                        uint8_t new_id = give_id_to_new_node();     // lấy ID nhỏ nhất còn trống 1..20
+                        uint8_t new_id = give_id_to_new_node();     // lấy ID nh�? nhất còn trống 1..20
                         if (new_id != 0) {
                             // Gửi JOIN_ACCEPT đích danh UID vừa xin
                             frame_accept.type       = JOIN_ACCEPT;
@@ -376,11 +394,11 @@ int main(void)
                             check1 = 1;
                         }
                     }
-                    // (tuỳ chọn) else if (frame_received.type == DATA_MESSAGE) take_data_from_node(&frame_received);
+                    // (tuỳ ch�?n) else if (frame_received.type == DATA_MESSAGE) take_data_from_node(&frame_received);
                 }
             }
 
-            break; // vẫn ở QUICK_JOIN cho đến khi hết thời gian
+            break; // vẫn ở QUICK_JOIN cho đến khi hết th�?i gian
         }
 
         // HẾT CỬA SỔ → chuyển phase kế
@@ -393,73 +411,77 @@ int main(void)
 
 
 
-    // // // ===== NODE STATE MACHINE =====
-    // if (new_data_arrived)
-    // {
-    //   new_data_arrived = 0;
+//    // // ===== NODE STATE MACHINE =====
+//    if (new_data_arrived)
+//    {
+//      new_data_arrived = 0;
+//
+//      NetFrame_t frame;
+//      uint8_t number_of_byte_receive = LoRa_receive(&myLoRa, (uint8_t *)&frame_received, NUMBER_OF_RECEIVE_BYTE);
+//      LoRa_startReceiving(&myLoRa);
+//      switch (frame_received.type)
+//      {
+//      case BROADCAST_NEW_NET:
+//        // 1) Nhận NEW_NET -> xin JOIN
+//        wait_to_send_to_gateway_at_start(uid);
+//        request_join(uid);
+//        LoRa_startReceiving(&myLoRa);
+//        break;
+//
+//      case JOIN_ACCEPT:
+//        // 2) Nhận JOIN_ACCEPT -> nếu dành cho mình thì process
+//        if (frame_received.dest_id == uid)
+//        {
+//          process_join_accept(&my_node, frame_received); // phải gán my_node.node_id = frame.temp1
+//          has_joined = 1;
+//          LoRa_startReceiving(&myLoRa);
+//        }
+//        break;
+//
+//      case BROADCAST_TAKE_DATA:
+//        // 3) Nhận TAKE_DATA -> nếu đã có ID thì gửi DATA
+//        if (has_joined && my_node.node_id >= 1 && my_node.node_id <= MAX_NODE_ID)
+//        {
+//          wait_to_send_to_gateway(my_node.node_id);
+//          send_data_to_gateway(&my_node); // frame.source_id phải = my_node.node_id
+//          LoRa_startReceiving(&myLoRa);
+//        }
+//        break;
+//
+//      case BROADCAST_TAKE_NEW_NODE:
+//        // 4) Nhận TAKE_NEW_NODE -> nếu CHƯA có ID thì xin JOIN
+//        if (!has_joined)
+//        {
+//          request_join(uid);
+//          LoRa_startReceiving(&myLoRa);
+//        }
+//        break;
+//
+//      default:
+//        // B�? qua các loại khác
+//        break;
+//      }
 
-    //   NetFrame_t frame;
-    //   uint8_t number_of_byte_receive = LoRa_receive(&myLoRa, (uint8_t *)&frame_received, NUMBER_OF_RECEIVE_BYTE);
-    //   LoRa_startReceiving(&myLoRa);
-    //   switch (frame_received.type)
-    //   {
-    //   case BROADCAST_NEW_NET:
-    //     // 1) Nhận NEW_NET -> xin JOIN
-    //     wait_to_send_to_gateway_at_start();
-    //     request_join(uid);
-    //     LoRa_startReceiving(&myLoRa);
-    //     break;
 
-    //   case JOIN_ACCEPT:
-    //     // 2) Nhận JOIN_ACCEPT -> nếu dành cho mình thì process
-    //     if (frame_received.dest_id == uid)
-    //     {
-    //       process_join_accept(&my_node, frame_received); // phải gán my_node.node_id = frame.temp1
-    //       has_joined = 1;
-    //       LoRa_startReceiving(&myLoRa);
-    //     }
-    //     break;
 
-    //   case BROADCAST_TAKE_DATA:
-    //     // 3) Nhận TAKE_DATA -> nếu đã có ID thì gửi DATA
-    //     if (has_joined && my_node.node_id >= 1 && my_node.node_id <= MAX_NODE_ID)
-    //     {
-    //       wait_to_send_to_gateway(my_node.node_id);
-    //       send_data_to_gateway(&my_node); // frame.source_id phải = my_node.node_id
-    //       LoRa_startReceiving(&myLoRa);
-    //     }
-    //     break;
 
-    //   case BROADCAST_TAKE_NEW_NODE:
-    //     // 4) Nhận TAKE_NEW_NODE -> nếu CHƯA có ID thì xin JOIN
-    //     if (!has_joined)
-    //     {
-    //       request_join(uid);
-    //       LoRa_startReceiving(&myLoRa);
-    //     }
-    //     break;
-
-    //   default:
-    //     // Bỏ qua các loại khác
-    //     break;
-    //   }
-    //  }
-  }
+     }
+}
   /* USER CODE END 3 */
 }
-}
+
 /**
- * @brief System Clock Configuration
- * @retval None
- */
+  * @brief System Clock Configuration
+  * @retval None
+  */
 void SystemClock_Config(void)
 {
   RCC_OscInitTypeDef RCC_OscInitStruct = {0};
   RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
 
   /** Initializes the RCC Oscillators according to the specified parameters
-   * in the RCC_OscInitTypeDef structure.
-   */
+  * in the RCC_OscInitTypeDef structure.
+  */
   RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
   RCC_OscInitStruct.HSEState = RCC_HSE_ON;
   RCC_OscInitStruct.HSEPredivValue = RCC_HSE_PREDIV_DIV1;
@@ -473,8 +495,9 @@ void SystemClock_Config(void)
   }
 
   /** Initializes the CPU, AHB and APB buses clocks
-   */
-  RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
+  */
+  RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
+                              |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
   RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
   RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV2;
@@ -485,11 +508,46 @@ void SystemClock_Config(void)
     Error_Handler();
   }
 }
+
 /**
- * @brief SPI1 Initialization Function
- * @param None
- * @retval None
- */
+  * @brief I2C1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_I2C1_Init(void)
+{
+
+  /* USER CODE BEGIN I2C1_Init 0 */
+
+  /* USER CODE END I2C1_Init 0 */
+
+  /* USER CODE BEGIN I2C1_Init 1 */
+
+  /* USER CODE END I2C1_Init 1 */
+  hi2c1.Instance = I2C1;
+  hi2c1.Init.ClockSpeed = 400000;
+  hi2c1.Init.DutyCycle = I2C_DUTYCYCLE_2;
+  hi2c1.Init.OwnAddress1 = 0;
+  hi2c1.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
+  hi2c1.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
+  hi2c1.Init.OwnAddress2 = 0;
+  hi2c1.Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
+  hi2c1.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
+  if (HAL_I2C_Init(&hi2c1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN I2C1_Init 2 */
+
+  /* USER CODE END I2C1_Init 2 */
+
+}
+
+/**
+  * @brief SPI1 Initialization Function
+  * @param None
+  * @retval None
+  */
 static void MX_SPI1_Init(void)
 {
 
@@ -520,18 +578,64 @@ static void MX_SPI1_Init(void)
   /* USER CODE BEGIN SPI1_Init 2 */
 
   /* USER CODE END SPI1_Init 2 */
+
 }
 
 /**
- * @brief GPIO Initialization Function
- * @param None
- * @retval None
- */
+  * @brief TIM2 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_TIM2_Init(void)
+{
+
+  /* USER CODE BEGIN TIM2_Init 0 */
+
+  /* USER CODE END TIM2_Init 0 */
+
+  TIM_ClockConfigTypeDef sClockSourceConfig = {0};
+  TIM_MasterConfigTypeDef sMasterConfig = {0};
+
+  /* USER CODE BEGIN TIM2_Init 1 */
+
+  /* USER CODE END TIM2_Init 1 */
+  htim2.Instance = TIM2;
+  htim2.Init.Prescaler = 36000;
+  htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
+  htim2.Init.Period = 4000;
+  htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+  htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+  if (HAL_TIM_Base_Init(&htim2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sClockSourceConfig.ClockSource = TIM_CLOCKSOURCE_INTERNAL;
+  if (HAL_TIM_ConfigClockSource(&htim2, &sClockSourceConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
+  sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+  if (HAL_TIMEx_MasterConfigSynchronization(&htim2, &sMasterConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN TIM2_Init 2 */
+
+  /* USER CODE END TIM2_Init 2 */
+
+}
+
+/**
+  * @brief GPIO Initialization Function
+  * @param None
+  * @retval None
+  */
 static void MX_GPIO_Init(void)
 {
   GPIO_InitTypeDef GPIO_InitStruct = {0};
-  /* USER CODE BEGIN MX_GPIO_Init_1 */
-  /* USER CODE END MX_GPIO_Init_1 */
+/* USER CODE BEGIN MX_GPIO_Init_1 */
+/* USER CODE END MX_GPIO_Init_1 */
 
   /* GPIO Ports Clock Enable */
   __HAL_RCC_GPIOC_CLK_ENABLE();
@@ -543,7 +647,7 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, NSS_Pin | RST_Pin, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(GPIOB, NSS_Pin|RST_Pin, GPIO_PIN_SET);
 
   /*Configure GPIO pin : PC13 */
   GPIO_InitStruct.Pin = GPIO_PIN_13;
@@ -553,7 +657,7 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
   /*Configure GPIO pins : NSS_Pin RST_Pin */
-  GPIO_InitStruct.Pin = NSS_Pin | RST_Pin;
+  GPIO_InitStruct.Pin = NSS_Pin|RST_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
@@ -566,12 +670,12 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_Init(DIO0_GPIO_Port, &GPIO_InitStruct);
 
   /* EXTI interrupt init*/
-  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 5, 0);
+  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 1, 0);
   HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
 
-  /* USER CODE BEGIN MX_GPIO_Init_2 */
+/* USER CODE BEGIN MX_GPIO_Init_2 */
 
-  /* USER CODE END MX_GPIO_Init_2 */
+/* USER CODE END MX_GPIO_Init_2 */
 }
 
 /* USER CODE BEGIN 4 */
@@ -579,9 +683,9 @@ static void MX_GPIO_Init(void)
 /* USER CODE END 4 */
 
 /**
- * @brief  This function is executed in case of error occurrence.
- * @retval None
- */
+  * @brief  This function is executed in case of error occurrence.
+  * @retval None
+  */
 void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
@@ -593,14 +697,14 @@ void Error_Handler(void)
   /* USER CODE END Error_Handler_Debug */
 }
 
-#ifdef USE_FULL_ASSERT
+#ifdef  USE_FULL_ASSERT
 /**
- * @brief  Reports the name of the source file and the source line number
- *         where the assert_param error has occurred.
- * @param  file: pointer to the source file name
- * @param  line: assert_param error line source number
- * @retval None
- */
+  * @brief  Reports the name of the source file and the source line number
+  *         where the assert_param error has occurred.
+  * @param  file: pointer to the source file name
+  * @param  line: assert_param error line source number
+  * @retval None
+  */
 void assert_failed(uint8_t *file, uint32_t line)
 {
   /* USER CODE BEGIN 6 */

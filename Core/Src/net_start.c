@@ -21,7 +21,7 @@ void request_join(uint8_t id_of_new_node)
    frame_join.source_id = id_of_new_node; // Use node's ID as source ID
    frame_join.dest_id = GATEWAY_ID; // Gateway ID
    frame_join.type = JOIN_REQUEST;
-   wait_to_send_to_gateway_at_start();
+   wait_to_send_to_gateway_at_start(id_of_new_node);
    LoRa_transmit(&myLoRa, (uint8_t*)&frame_join, NUMBER_OF_RECEIVE_BYTE, TIMEOUT_BROADCAST);
    lora_send_success = 1;
 }

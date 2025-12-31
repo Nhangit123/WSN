@@ -10,12 +10,14 @@ void gateway_send_broadcast_to_take_data()
 }
 void send_data_to_gateway(Node_t *node)
 {
+    float temp1, hum1;
+    SHT31_Read(&temp1, &hum1);
     frame_send.source_id = node->node_id; // Use node's ID as source ID
     frame_send.dest_id = GATEWAY_ID;      // Gateway ID
     frame_send.type = DATA_MESSAGE;
     // Fill payload with actual data
-    frame_send.temp1 = 25; // Example temperature
-    frame_send.hum1 = 60;  // Example humidity
+    frame_send.temp1 = (uint8_t)temp1; // Example temperature
+    frame_send.hum1 = (uint8_t)hum1;  // Example humidity
     frame_send.temp2 = 26; // Example temperature
     frame_send.end_of_frame = calculate_check_sum(frame_send);
     wait_to_send_to_gateway(node->node_id);

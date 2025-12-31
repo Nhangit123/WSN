@@ -12,8 +12,7 @@
 #include "stm32f1xx.h"
 #include "LoRa.h"
 #include "stdint.h"
-#include <stdint.h>
-
+#include "sht31.h"
 // Loại gói (đúng 1 byte)
 #define JOIN_REQUEST               0x01
 #define JOIN_ACCEPT                0x02
@@ -35,6 +34,8 @@
 #define MAX_NODE_ID 20
 
 extern LoRa myLoRa;
+
+extern TIM_HandleTypeDef htim2;
 
 extern volatile uint8_t new_data_arrived;
 extern uint8_t uid;
@@ -77,7 +78,7 @@ extern NetFrame_t frame_join;
 Node_t New_node(uint8_t net_id, uint8_t node_id);
 NetFrame_t New_frame();
 void wait_to_send_to_gateway(uint8_t id);
-void wait_to_send_to_gateway_at_start();
+void wait_to_send_to_gateway_at_start(uint8_t id);
 void receive_data_from_gateway(NetFrame_t* frame_receive_from_gateway);
 uint8_t give_id_to_new_node();
 void reclaim_id(uint8_t id);
@@ -90,7 +91,7 @@ void check_if_no_data_receive(uint8_t new_data_arrived);
 
 
 // GATEWAY
-#define JOIN_WINDOW_MS          3000   // 1.5s chờ join lúc khởi động
+#define JOIN_WINDOW_MS          30000   // 1.5s chờ join lúc khởi động
 #define DATA_WINDOW_MS          8000   // 2.0s cho phase lấy dữ liệu
 #define QUICK_JOIN_WINDOW_MS    5000   // 1.0s mời node mới sau chu kỳ data
 
