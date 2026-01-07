@@ -36,39 +36,36 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 }
 void enter_low_power_mode(uint8_t time_s)
 {
-    tim2_wakeup = 0;
+	tim2_wakeup = 0;
 
-    // 1) tắt SysTick để khỏi dậy mỗi 1ms
-    HAL_SuspendTick();
+	    // (A) Cho LoRa ngủ khi hệ vẫn còn tick (SPI an toàn)
+	    LoRa_gotoMode(&myLoRa, SLEEP_MODE);
 
-    // 2) clear timer flag + reset counter để tránh ngắt bắn ngay
-    __HAL_TIM_CLEAR_FLAG(&htim2, TIM_FLAG_UPDATE);
-    __HAL_TIM_SET_COUNTER(&htim2, 0);
-    __HAL_TIM_SET_AUTORELOAD(&htim2, time_s*2000);
-    // 3) (KHUYẾN NGHỊ) disable EXTI của DIO0 LoRa để nó khỏi wake linh tinh
-    // Mày phải sửa đúng IRQ/pin của mày
-    // HAL_NVIC_DisableIRQ(EXTI0_IRQn);
-    // __HAL_GPIO_EXTI_CLEAR_IT(GPIO_PIN_0);
+	    // (B) Tắt SysTick để khỏi wake mỗi 1ms
+	    HAL_SuspendTick();
 
-    HAL_TIM_Base_Start_IT(&htim2);
+	    // (C) Setup TIM2
+	    __HAL_TIM_DISABLE(&htim2);
+	    __HAL_TIM_SET_COUNTER(&htim2, 0);
+	    __HAL_TIM_CLEAR_IT(&htim2, TIM_IT_UPDATE);   // clear IT (đúng hơn clear FLAG)
+	    __HAL_TIM_SET_AUTORELOAD(&htim2, time_s * 2000); // nhớ chắc timer base = 2kHz
+	    __HAL_TIM_ENABLE_IT(&htim2, TIM_IT_UPDATE);
+	    __HAL_TIM_ENABLE(&htim2);
 
-    // 4) Ngủ cho tới khi TIM2 thật sự wake
-    // Nếu bị IRQ khác đánh thức -> tim2_wakeup vẫn =0 -> ngủ lại
-    while (tim2_wakeup == 0)
-    {
-        HAL_PWR_EnterSLEEPMode(PWR_MAINREGULATOR_ON, PWR_SLEEPENTRY_WFI);
-        LoRa_gotoMode(&myLoRa, SLEEP_MODE);
-        // dậy ra đây có thể do IRQ khác hoặc do TIM2
-    }
+	    // (D) Ngủ cho tới khi TIM2 set cờ
+	    while (tim2_wakeup == 0)
+	    {
+	        __WFI();  // hoặc HAL_PWR_EnterSLEEPMode(...)
+	        // dậy có thể do IRQ khác -> loop ngủ tiếp
+	    }
 
-    // 5) bật lại SysTick
-    HAL_ResumeTick();
-    LoRa_gotoMode(&myLoRa, STNBY_MODE);
-    // 6) enable lại EXTI nếu đã disable
-    // HAL_NVIC_EnableIRQ(EXTI0_IRQn);
+	    // (E) Dậy do TIM2
+	    __HAL_TIM_DISABLE_IT(&htim2, TIM_IT_UPDATE);
+	    __HAL_TIM_DISABLE(&htim2);
 
-    // (tuỳ flow) dậy xong đưa LoRa về STDBY/RX rồi mới send
-    // LoRa_gotoMode(&myLoRa, STNBY_MODE);
+	    // (F) Bật lại tick rồi mới làm SPI/HAL
+	    HAL_ResumeTick();
+	    LoRa_gotoMode(&myLoRa, STNBY_MODE);
 }
 
 void wait_to_send_to_gateway(uint8_t id)

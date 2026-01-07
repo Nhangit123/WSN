@@ -132,7 +132,7 @@ int main(void)
   /* MCU Configuration--------------------------------------------------------*/
 
   /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
-  HAL_Init();
+   HAL_Init();
 
   /* USER CODE BEGIN Init */
 
@@ -226,7 +226,7 @@ int main(void)
 //	  HAL_Delay(500);
 
         //===== GATEWAY FLOW =====
-	  HAL_Delay(200);
+	  //HAL_Delay(200);
         my_node.node_id = GATEWAY_ID; // chỉ để tái dùng struct có sẵn
 
         // Xử lý theo state machine

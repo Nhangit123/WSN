@@ -1,6 +1,6 @@
 ../Core/Src/net_start.c:3:6:gateway_send_broadcast_to_create_id	8	static
 ../Core/Src/net_start.c:11:6:gateway_send_broadcast_to_take_new_node	8	static
 ../Core/Src/net_start.c:19:6:request_join	16	static
-../Core/Src/net_start.c:28:6:check_join_request	16	static
-../Core/Src/net_start.c:39:6:reply_to_join_request	24	static
-../Core/Src/net_start.c:50:6:process_join_accept	24	static
+../Core/Src/net_start.c:27:6:check_join_request	16	static
+../Core/Src/net_start.c:38:6:reply_to_join_request	24	static
+../Core/Src/net_start.c:49:6:process_join_accept	24	static

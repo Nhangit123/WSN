@@ -20,7 +20,6 @@ void send_data_to_gateway(Node_t *node)
     frame_send.hum1 = (uint8_t)hum1;  // Example humidity
     frame_send.temp2 = 26; // Example temperature
     frame_send.end_of_frame = calculate_check_sum(frame_send);
-    wait_to_send_to_gateway(node->node_id);
     lora_send_success = LoRa_transmit(&myLoRa, (uint8_t *)&frame_send, NUMBER_OF_RECEIVE_BYTE, TIMEOUT_BROADCAST);
 }
 bool check_take_data_request(NetFrame_t *frame)
