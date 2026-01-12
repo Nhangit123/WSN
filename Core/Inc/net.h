@@ -74,6 +74,9 @@ extern NetFrame_t frame_send;
 extern NetFrame_t frame_broadcast;
 extern NetFrame_t frame_accept;
 extern NetFrame_t frame_join;
+extern uint8_t g_node_count;
+extern uint8_t g_sample_period_ms;
+
 
 Node_t New_node(uint8_t net_id, uint8_t node_id);
 NetFrame_t New_frame();
@@ -88,11 +91,11 @@ uint32_t get_UID_ID();
 uint32_t time_wait_to_reply_gateway();
 uint8_t calculate_check_sum(NetFrame_t frame);
 void check_if_no_data_receive(uint8_t new_data_arrived);
-
+void node_sleep_until_packet(void);
 
 // GATEWAY
-#define JOIN_WINDOW_MS          30000   // 1.5s chờ join lúc khởi động
-#define DATA_WINDOW_MS          8000   // 2.0s cho phase lấy dữ liệu
+#define JOIN_WINDOW_MS          100000   // 1.5s chờ join lúc khởi động
+#define DATA_WINDOW_MS          (g_sample_period_ms*60)   // 2.0s cho phase lấy dữ liệu
 #define QUICK_JOIN_WINDOW_MS    5000   // 1.0s mời node mới sau chu kỳ data
 
 #define TIMEOUT_BROADCAST          1000   // ms
@@ -101,7 +104,7 @@ void check_if_no_data_receive(uint8_t new_data_arrived);
 #define JOIN_ACCEPT_WAIT_MS      2000   // 0.4s chờ JOIN_ACCEPT sau khi gửi JOIN
 
 
-#define MAX_NODE_ID              20
+#define MAX_NODE_ID              100
 // ==== Trạng thái gateway ====
 typedef enum {
   GW_BOOT_SEND_JOIN_BC = 0,  // phát mời join lúc khởi động

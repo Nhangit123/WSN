@@ -1,1 +1,2 @@
 ../Core/Src/crc_check.c:2:9:calculate_check_sum	1
+../Core/Src/crc_check.c:12:6:verify_check_sum	1

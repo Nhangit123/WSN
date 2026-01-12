@@ -9,3 +9,7 @@ uint8_t calculate_check_sum(NetFrame_t frame) {
    s ^= frame.temp2;
    return s;
 }
+bool verify_check_sum(NetFrame_t frame) {
+   uint8_t expected_checksum = calculate_check_sum(frame);
+   return (expected_checksum == frame.end_of_frame);
+}

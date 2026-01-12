@@ -48,7 +48,7 @@ void enter_low_power_mode(uint8_t time_s)
 	    __HAL_TIM_DISABLE(&htim2);
 	    __HAL_TIM_SET_COUNTER(&htim2, 0);
 	    __HAL_TIM_CLEAR_IT(&htim2, TIM_IT_UPDATE);   // clear IT (đúng hơn clear FLAG)
-	    __HAL_TIM_SET_AUTORELOAD(&htim2, time_s * 2000); // nhớ chắc timer base = 2kHz
+	    __HAL_TIM_SET_AUTORELOAD(&htim2, time_s * 445); // nhớ chắc timer base = 2kHz
 	    __HAL_TIM_ENABLE_IT(&htim2, TIM_IT_UPDATE);
 	    __HAL_TIM_ENABLE(&htim2);
 
@@ -80,6 +80,23 @@ void wait_to_send_to_gateway_at_start(uint8_t id)
     enter_low_power_mode(id);
 //	HAL_Delay(2000);
 }
+void node_sleep_until_packet(void)
+{
+    // BẮT BUỘC: radio phải ở RX liên tục thì mới bắt được broadcast
+    LoRa_startReceiving(&myLoRa);
+
+    // tránh wake dậy mỗi 1ms vì SysTick
+    HAL_SuspendTick();
+
+    // ngủ tới khi có IRQ (LoRa DIO0 RxDone sẽ wake)
+    while (new_data_arrived == 0)
+    {
+        __WFI();
+    }
+
+    HAL_ResumeTick();
+}
+
 void check_if_no_data_receive(uint8_t new_data_arrived)
 {
     static uint32_t t_last = 0;

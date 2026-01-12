@@ -1,4 +1,4 @@
-../Core/Src/net_operate.c:2:6:gateway_send_broadcast_to_take_data	8	static
-../Core/Src/net_operate.c:11:6:send_data_to_gateway	24	static
-../Core/Src/net_operate.c:25:6:check_take_data_request	16	static
-../Core/Src/net_operate.c:37:6:take_data_from_node	24	static
+../Core/Src/net_operate.c:3:6:gateway_send_broadcast_to_take_data	8	static
+../Core/Src/net_operate.c:12:6:send_data_to_gateway	32	static
+../Core/Src/net_operate.c:27:6:check_take_data_request	16	static
+../Core/Src/net_operate.c:39:6:take_data_from_node	24	static

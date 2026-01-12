@@ -5,9 +5,10 @@
 ../Core/Src/net.c:37:6:enter_low_power_mode	16	static,ignoring_inline_asm
 ../Core/Src/net.c:71:6:wait_to_send_to_gateway	16	static
 ../Core/Src/net.c:77:6:wait_to_send_to_gateway_at_start	16	static
-../Core/Src/net.c:83:6:check_if_no_data_receive	24	static
-../Core/Src/net.c:101:6:receive_data_from_gateway	24	static
-../Core/Src/net.c:117:9:give_id_to_new_node	16	static
-../Core/Src/net.c:132:6:reclaim_id	16	static
-../Core/Src/net.c:142:6:start_data_window_clear_seen	16	static
-../Core/Src/net.c:149:6:end_data_window_reclaim_absent	16	static
+../Core/Src/net.c:83:6:node_sleep_until_packet	8	static,ignoring_inline_asm
+../Core/Src/net.c:100:6:check_if_no_data_receive	24	static
+../Core/Src/net.c:118:6:receive_data_from_gateway	24	static
+../Core/Src/net.c:134:9:give_id_to_new_node	16	static
+../Core/Src/net.c:149:6:reclaim_id	16	static
+../Core/Src/net.c:159:6:start_data_window_clear_seen	16	static
+../Core/Src/net.c:166:6:end_data_window_reclaim_absent	16	static
